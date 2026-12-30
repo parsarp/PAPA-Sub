@@ -1,8 +1,16 @@
 # PAPA-Sub
 
-[فارسی](README.fa.md) · [Builds](https://github.com/parsarp/PAPA-Sub/actions/workflows/installers.yml)
+[فارسی](README.fa.md) · [Release notes](https://github.com/parsarp/PAPA-Sub/releases/tag/v0.1.0)
 
 Create **English subtitles** from English speech on Windows and Ubuntu. [TinyASR](https://github.com/dkaraush/tinyasr) runs locally on your CPU. Your videos and transcripts stay on your computer.
+
+## Download v0.1.0
+
+[Windows 10/11 x64 (.exe)](https://github.com/parsarp/PAPA-Sub/releases/download/v0.1.0/PAPA-Sub-Windows-x64.exe) · [Ubuntu 22.04+ x64 (.deb)](https://github.com/parsarp/PAPA-Sub/releases/download/v0.1.0/PAPA-Sub-Ubuntu-amd64.deb) · [Linux x64 (.AppImage)](https://github.com/parsarp/PAPA-Sub/releases/download/v0.1.0/PAPA-Sub-Linux-x86_64.AppImage) · [SHA-256](https://github.com/parsarp/PAPA-Sub/releases/download/v0.1.0/SHA256SUMS)
+
+The Windows installer is unsigned. On Ubuntu, use the DEB for automatic dependency setup. For AppImage, run [the setup script](scripts/setup-appimage.sh) once and make the file executable.
+
+## Get started
 
 1. Select **Download model** once (about 34 MiB). After setup, you can work offline.
 2. Drop videos or a folder into the queue. Subfolders are included.
