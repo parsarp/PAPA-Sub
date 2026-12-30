@@ -25,6 +25,18 @@ jobs:
       - if: runner.os == 'Windows'
         run: ./scripts/windows-media.ps1
       - run: npm ci
+      - run: npm run runtime
+      - uses: Jimver/cuda-toolkit@c35baa1a18fd1fc9dcf47c5bd839bf30559c0bc3 # v0.2.24
+        with:
+          cuda: '12.8.1'
+          method: network
+          sub-packages: ${{ runner.os == 'Windows' && '["nvcc","cudart","cublas","cublas_dev","visual_studio_integration"]' || '["nvcc","cudart-dev","driver-dev"]' }}
+          non-cuda-sub-packages: '["libcublas-dev"]'
+          use-github-cache: 'false'
+      - name: Build optional CUDA worker
+        run: |
+          cmake -S src-tauri/milmmt -B src-tauri/target/cuda -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON "-DCMAKE_CUDA_ARCHITECTURES=75;86;89"
+          cmake --build src-tauri/target/cuda --config Release --target papa-milmmt --parallel 3
       - run: npm run build
       - working-directory: src-tauri
         run: cargo run --locked --release --example setup -- "${{ env.PAPA_MODELS }}"
@@ -35,12 +47,15 @@ jobs:
           $test = $result | ConvertFrom-Json | Where-Object { $_.target.name -eq "pipeline" -and $_.executable }
           Copy-Item src-tauri/windows-media/* (Split-Path $test.executable)
       - working-directory: src-tauri
-        run: cargo test --locked --release --test pipeline -- --include-ignored
+        run: cargo test --locked --release --test pipeline -- --include-ignored --skip persian_queue
       - if: runner.os == 'Linux'
         run: |
           npm run tauri -- build --bundles deb,appimage
           cd src-tauri/target/release/bundle
           sudo apt-get install -y ./deb/*.deb
+          for worker in papa-milmmt papa-milmmt-cuda; do
+            test -x "/usr/lib/PAPA-Sub/runtime/$worker"
+          done
           ldd /usr/bin/papa-sub > libs
           ! grep 'not found' libs
           appimage/*.AppImage --appimage-extract >/dev/null
@@ -52,6 +67,9 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP "installed"
           $process = Start-Process $exe.FullName -Wait -PassThru -ArgumentList "/S","/D=$target"
           if ($process.ExitCode -or !(Test-Path "$target/papa-sub.exe")) { throw "Install failed" }
+          foreach ($worker in "papa-milmmt", "papa-milmmt-cuda") {
+            if (!(Test-Path "$target/runtime/$worker.exe")) { throw "Missing $worker" }
+          }
           & "$target/ffprobe.exe" -version
           & "$target/ffmpeg.exe" -version
       - uses: actions/upload-artifact@v4

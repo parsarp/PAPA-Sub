@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -22,9 +22,25 @@ import {
   AudioLines,
 } from "lucide-react";
 import { translator, errorText } from "./locale";
-import { load, Preferences, serialize } from "./settings";
+import { load, Preferences, serialize, milmmtModes } from "./settings";
 import logo from "../icon.svg";
 import "./style.css";
+
+function previewRows(english: string, persian: string) {
+  const rows = new Map<string, [string, string]>();
+  for (const [column, srt] of [english, persian].entries()) {
+    for (const block of srt
+      .replaceAll("\r", "")
+      .trim()
+      .split(/\n\s*\n/)) {
+      const start = block.split("\n")[1]?.split(" --> ")[0] ?? block;
+      const pair = rows.get(start) ?? ["", ""];
+      pair[column] = block;
+      rows.set(start, pair);
+    }
+  }
+  return [...rows.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
 
 type Job = {
   id: number;
@@ -40,6 +56,10 @@ type Snapshot = {
   progress: number;
   elapsed: number;
   ready: boolean;
+  milmmt_ready: boolean;
+  translation_download: number | null;
+  translating: boolean;
+  device: string | null;
   download: number | null;
   error: string | null;
   running: boolean;
@@ -74,7 +94,27 @@ function App() {
   const [notice, warn] = useState("");
   const [drag, highlight] = useState(false);
   const [options, configure] = useState(load);
-  const [preview, show] = useState<{ name: string; text: string }>();
+  const [hardware, setHardware] = useState<[boolean, number]>();
+  const cuda = hardware?.[0];
+  useEffect(() => {
+    invoke<[boolean, number]>("milmmt_hardware")
+      .then(setHardware)
+      .catch(() => warn("Could not detect MiLMMT hardware"));
+  }, []);
+  function saveOptions(next: typeof options) {
+    configure(next);
+    localStorage.setItem("settings", JSON.stringify(next));
+  }
+  const [preview, show] = useState<{
+    name: string;
+    text: [string, string | null];
+  }>();
+  const pairs = useMemo(
+    () =>
+      preview?.text[1] ? previewRows(preview.text[0], preview.text[1]) : [],
+    [preview],
+  );
+
   const history = page === "History";
   async function run(action: () => Promise<unknown>) {
     warn("");
@@ -151,37 +191,82 @@ function App() {
       ? (state.elapsed / fraction) * (1 - fraction + pending)
       : 0;
   const total = jobs.length ? (done + fraction) / jobs.length : 0;
-  const setup = (
-    <section className="setup">
-      <AudioLines />
-      <div className="grow">
-        <b>{t("English · TinyASR")}</b>
-        <small>
-          {state?.ready
-            ? t("Installed on this device")
-            : t("One-time download · 33.7 MiB including voice detection")}
-        </small>
-      </div>
-      {state?.ready ? (
-        <span className="good">
-          <CircleCheck /> {t("Ready offline")}
-        </span>
-      ) : state?.download != null ? (
-        <>
-          <progress value={state.download} max={100} />
-          {state.download}%
-        </>
-      ) : (
-        <button
-          className="primary"
-          onClick={() => run(() => invoke("download"))}
-        >
-          <Download />
-          {t("Download model")}
-        </button>
-      )}
-    </section>
+  const pendingSrt = jobs.some(
+    (j) => j.status === "pending" && /\.srt$/i.test(j.path),
   );
+  const pendingVideo = jobs.some(
+    (j) => j.status === "pending" && !/\.srt$/i.test(j.path),
+  );
+  const needsTranslation = options.persian || pendingSrt;
+  const autoDevice =
+    state?.running && state.device
+      ? state.device
+      : hardware
+        ? cuda
+          ? "CUDA"
+          : "CPU × " + hardware[1]
+        : "…";
+  const missingCuda = options.milmmt_mode === "cuda" && !cuda;
+  const translationReady = state?.milmmt_ready;
+  const modelName = "MiLMMT 4B Q6_K";
+  const busy =
+    state?.running ||
+    state?.download != null ||
+    state?.translation_download != null;
+  function setup(translation = false) {
+    const ready = translation ? translationReady : state?.ready;
+    const progress = translation
+      ? state?.translation_download
+      : state?.download;
+    return (
+      <section className="setup">
+        <AudioLines />
+        <div className="grow">
+          <b>{translation ? modelName : t("English · TinyASR")}</b>
+          <small>
+            {ready
+              ? t("Installed on this device")
+              : translation
+                ? t("Experimental · Download once (2.97 GiB)")
+                : t("One-time download · 33.7 MiB including voice detection")}
+          </small>
+        </div>
+        {ready ? (
+          <span className="good">
+            <CircleCheck /> {t("Ready offline")}
+          </span>
+        ) : progress != null ? (
+          <>
+            <progress value={progress} max={100} />
+            {progress}%{" "}
+            {translation && (
+              <button
+                title={t("Cancel")}
+                onClick={() => command("cancel_download")}
+              >
+                <X />
+              </button>
+            )}
+          </>
+        ) : (
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              run(() =>
+                translation
+                  ? invoke("download_translation")
+                  : invoke("download"),
+              )
+            }
+          >
+            <Download />
+            {t("Download model")}
+          </button>
+        )}
+      </section>
+    );
+  }
   return (
     <>
       <header>
@@ -252,7 +337,9 @@ function App() {
           <p>{t("Loading queue…")}</p>
         ) : page === "Settings" ? (
           <>
-            {setup}
+            {setup()}
+            {(needsTranslation || state.translation_download != null) &&
+              setup(true)}
             <Preferences
               t={t}
               value={options}
@@ -270,7 +357,74 @@ function App() {
           <>
             {!history && (
               <>
-                {!state.ready && setup}
+                {!state.ready && (!pendingSrt || pendingVideo) && setup()}
+                <div className="translation">
+                  <label
+                    title={t("Experimental · Saves a separate .fa.srt file")}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={state.running}
+                      checked={options.persian}
+                      onChange={(e) => {
+                        saveOptions({ ...options, persian: e.target.checked });
+                      }}
+                    />
+                    {t("Generate Persian subtitles")}
+                  </label>
+                  <span dir="ltr">{modelName}</span>
+                  <select
+                    dir="ltr"
+                    disabled={busy}
+                    value={options.milmmt_mode}
+                    aria-label={t("MiLMMT processor")}
+                    title={t("MiLMMT processor")}
+                    onChange={(event) => {
+                      const mode = milmmtModes.find(
+                        (x) => x === event.currentTarget.value,
+                      );
+                      if (mode) saveOptions({ ...options, milmmt_mode: mode });
+                    }}
+                  >
+                    <option value="auto">
+                      {t("Auto")} · {autoDevice}
+                    </option>
+                    <option value="configured">
+                      {t("Settings")} · CPU × {options.threads}
+                    </option>
+                    <option value="cpu2">CPU × 2</option>
+                    <option value="cpu6">CPU × 6</option>
+                    <option value="cpu8">CPU × 8</option>
+                    <option value="cuda" disabled={!cuda}>
+                      {cuda ? "CUDA" : t("CUDA unavailable")}
+                    </option>
+                  </select>
+                  <button
+                    disabled={!!state.running}
+                    onClick={() =>
+                      run(async () => {
+                        const paths = await open({
+                          multiple: true,
+                          filters: [
+                            { name: "English SRT", extensions: ["srt"] },
+                          ],
+                        });
+                        if (paths) await add(paths);
+                      })
+                    }
+                  >
+                    <Captions />
+                    {t("Translate SRT")}
+                  </button>
+                </div>
+                {needsTranslation && missingCuda && cuda === false && (
+                  <aside role="alert">
+                    {t("CUDA is unavailable. Select CPU to continue.")}
+                  </aside>
+                )}
+                {((needsTranslation && !translationReady) ||
+                  state.translation_download != null) &&
+                  setup(true)}
                 <section className={"drop " + (jobs.length ? "compact" : "")}>
                   <div className="wave" aria-hidden>
                     {Array.from({ length: 29 }, (_, i) => (
@@ -303,7 +457,7 @@ function App() {
                 </section>
                 <div className="bar">
                   <h2>
-                    {t("Videos")} <em>{jobs.length}</em>
+                    {t("Videos and subtitles")} <em>{jobs.length}</em>
                   </h2>
                   {done > 0 && (
                     <button className="ghost" onClick={() => command("clear")}>
@@ -353,7 +507,11 @@ function App() {
                 </div>
                 <span className={j.status}>
                   {j.status === "processing"
-                    ? (state.paused ? t("Paused") : t("processing")) +
+                    ? (state.paused
+                        ? t("Paused")
+                        : state.translating
+                          ? t("Translating")
+                          : t("processing")) +
                       " " +
                       Math.floor(fraction * 100) +
                       "%"
@@ -361,12 +519,18 @@ function App() {
                 </span>
                 {["completed", "skipped"].includes(j.status) && (
                   <button
-                    title={t("Preview SRT")}
+                    title={t("Preview SRT") + " · " + modelName}
                     onClick={() =>
                       run(async () =>
                         show({
                           name: nameOf(j.path) ?? j.path,
-                          text: await invoke<string>("preview", { id: j.id }),
+                          text: await invoke<[string, string | null]>(
+                            "preview",
+                            {
+                              id: j.id,
+                              mode: options.milmmt_mode,
+                            },
+                          ),
                         }),
                       )
                     }
@@ -374,14 +538,18 @@ function App() {
                     <Captions />
                   </button>
                 )}
-                {!history && ["failed", "cancelled"].includes(j.status) && (
-                  <button
-                    title={t("Return to queue")}
-                    onClick={() => command("retry", j.id)}
-                  >
-                    <RotateCcw />
-                  </button>
-                )}
+                {!history &&
+                  (["failed", "cancelled"].includes(j.status) ||
+                    (!busy &&
+                      (options.persian || /\.srt$/i.test(j.path)) &&
+                      ["completed", "skipped"].includes(j.status))) && (
+                    <button
+                      title={t("Return to queue")}
+                      onClick={() => command("retry", j.id)}
+                    >
+                      <RotateCcw />
+                    </button>
+                  )}
                 <button
                   title={t("Open folder")}
                   onClick={() => run(() => invoke("reveal", { id: j.id }))}
@@ -443,7 +611,12 @@ function App() {
           ) : (
             <button
               className="primary"
-              disabled={!state.ready || !pending}
+              disabled={
+                !pending ||
+                busy ||
+                (needsTranslation && (!translationReady || missingCuda)) ||
+                (!state.ready && pendingVideo && !options.persian)
+              }
               onClick={() =>
                 run(() => invoke("start", { settings: serialize(options) }))
               }
@@ -458,6 +631,7 @@ function App() {
       {preview && (
         <div className="overlay" onClick={() => show(undefined)}>
           <section
+            className={preview.text[1] ? "parallel" : undefined}
             role="dialog"
             aria-label={t("Subtitle preview")}
             onClick={(e) => e.stopPropagation()}
@@ -472,7 +646,20 @@ function App() {
                 <X />
               </button>
             </div>
-            <pre dir="ltr">{preview.text}</pre>
+            {preview.text[1] ? (
+              <div className="comparisons" dir="ltr">
+                <b>{t("English")}</b>
+                <b dir="rtl">{t("Persian")}</b>
+                {pairs.map(([time, [en, fa]]) => (
+                  <div className="pair" key={time}>
+                    <pre>{en}</pre>
+                    <pre dir="rtl">{fa}</pre>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <pre dir="ltr">{preview.text[0]}</pre>
+            )}
           </section>
         </div>
       )}

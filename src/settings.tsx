@@ -1,21 +1,42 @@
 import type { Translate } from "./locale";
 import { useState } from "react";
+export const milmmtModes = [
+  "auto",
+  "configured",
+  "cpu2",
+  "cpu6",
+  "cpu8",
+  "cuda",
+] as const;
+export type MilmmtMode = (typeof milmmtModes)[number];
 const defaults = {
   threads: 4,
+  milmmt_mode: "auto" as MilmmtMode,
   width: 42,
   cps: 17,
   seconds: 6,
   vtt: false,
   txt: false,
   embed: false,
+  persian: false,
   words: "",
 };
 export type Options = typeof defaults;
 export function load(): Options {
-  return {
-    ...defaults,
-    ...JSON.parse(localStorage.getItem("settings") ?? "{}"),
-  };
+  const saved: Partial<Options> = JSON.parse(
+    localStorage.getItem("settings") ?? "{}",
+  );
+  // Reset only the processor on the first upgrade that includes Auto.
+  if (!localStorage.getItem("autoProcessorIntroduced")) {
+    saved.milmmt_mode = "auto";
+    localStorage.setItem("settings", JSON.stringify(saved));
+    localStorage.setItem("autoProcessorIntroduced", "1");
+  }
+  if ("translator" in saved) {
+    delete saved.translator;
+    localStorage.setItem("settings", JSON.stringify(saved));
+  }
+  return { ...defaults, ...saved };
 }
 export function serialize({ words, ...options }: Options) {
   const dictionary = Object.fromEntries(
@@ -62,6 +83,7 @@ export function Preferences({
       </p>
       {(
         [
+          ["persian", "Generate Persian subtitles"],
           ["vtt", "Also save WebVTT (.vtt)"],
           ["txt", "Also save plain text (.txt)"],
           ["embed", "Create a separate video with selectable subtitles"],

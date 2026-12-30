@@ -17,6 +17,10 @@ pub struct Settings {
     pub vtt: bool,
     pub txt: bool,
     pub embed: bool,
+    #[serde(default)]
+    pub persian: bool,
+    #[serde(default)]
+    pub milmmt_mode: translation::MilmmtMode,
 }
 
 impl Settings {
@@ -37,3 +41,4 @@ impl Settings {
         Ok(())
     }
 }
+pub mod translation;

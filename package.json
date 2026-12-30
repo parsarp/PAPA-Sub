@@ -1,12 +1,13 @@
 {
   "name": "papa-sub",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "build": "tsc && vite build",
     "dev": "vite",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "runtime": "node scripts/runtime.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

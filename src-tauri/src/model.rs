@@ -46,14 +46,25 @@ impl Asset {
         );
         Ok(bytes)
     }
-    fn download(&self, dir: &Path, mut progress: impl FnMut(u64)) -> Result<()> {
-        let part = dir.join(format!("{}.gz.part", self.name));
+    fn download(
+        &self,
+        dir: &Path,
+        base: &str,
+        gzip: bool,
+        mut progress: impl FnMut(u64) -> Result<()>,
+    ) -> Result<()> {
+        let name = if gzip {
+            format!("{}.gz", self.name)
+        } else {
+            self.name.to_owned()
+        };
+        let part = dir.join(format!("{name}.part"));
         let mut offset = part.metadata().map_or(0, |m| m.len());
         if offset > self.compressed {
             offset = 0
         }
         if offset < self.compressed {
-            let mut request = ureq::get(format!("{BASE}/{}.gz", self.name));
+            let mut request = ureq::get(format!("{base}/{name}"));
             if offset > 0 {
                 request = request.header("Range", format!("bytes={offset}-"))
             }
@@ -87,16 +98,39 @@ impl Asset {
                 offset += n as u64;
                 ensure!(offset <= self.compressed, "Unexpected download size");
                 file.write_all(&buf[..n])?;
-                progress(offset)
+                progress(offset)?
             }
         }
         ensure!(
             offset == self.compressed,
             "Download interrupted. Resume setup."
         );
+        if !gzip {
+            if let Err(error) = self.verify(&part) {
+                fs::remove_file(&part)?;
+                return Err(error);
+            }
+            fs::rename(part, dir.join(self.name))?;
+            return Ok(());
+        }
         let result = self.unpack(dir, &part);
         fs::remove_file(part)?;
         result
+    }
+    fn verify(&self, file: &Path) -> Result<()> {
+        ensure!(
+            file.metadata()?.len() == self.size,
+            "Incorrect size for {}",
+            self.name
+        );
+        let mut hash = Sha256::new();
+        io::copy(&mut File::open(file)?, &mut hash)?;
+        ensure!(
+            format!("{:x}", hash.finalize()) == self.sha,
+            "Invalid checksum for {}",
+            self.name
+        );
+        Ok(())
     }
     fn unpack(&self, dir: &Path, part: &Path) -> Result<()> {
         let mut file = tempfile::NamedTempFile::new_in(dir)?;
@@ -130,11 +164,44 @@ pub fn install(dir: PathBuf, mut progress: impl FnMut(u64)) -> Result<()> {
     for asset in ASSETS {
         if asset.read(&dir).is_err() {
             asset
-                .download(&dir, |n| progress((done + n) * 100 / total))
+                .download(&dir, BASE, true, |n| {
+                    progress((done + n) * 100 / total);
+                    Ok(())
+                })
                 .with_context(|| format!("Downloading {}", asset.name))?;
         }
         done += asset.compressed;
     }
     load(&dir, 1)?;
     Ok(())
+}
+
+const fn raw(name: &'static str, size: u64, sha: &'static str) -> Asset {
+    Asset {
+        name,
+        size,
+        compressed: size,
+        sha,
+    }
+}
+const MILMMT_URL: &str = "https://huggingface.co/mradermacher/MiLMMT-46-4B-v1.0-GGUF/resolve/3d05b58ace3d89a89af0574cdc49c84567f33969";
+pub const MILMMT_FILE: &str = "MiLMMT-46-4B-v1.0.Q6_K.gguf";
+const MILMMT: Asset = raw(
+    MILMMT_FILE,
+    3190739232,
+    "056d0c29d132a8f77a791720e8032b252c1d4af3c5696a132aaf85416c4fc00b",
+);
+
+// Keep the 3 GB checksum off the main thread. Verify before starting the worker.
+pub fn has_milmmt(dir: &Path) -> bool {
+    dir.join(MILMMT_FILE)
+        .metadata()
+        .is_ok_and(|m| m.is_file() && m.len() == MILMMT.size)
+}
+pub fn verify_milmmt(dir: &Path) -> Result<()> {
+    MILMMT.verify(&dir.join(MILMMT_FILE))
+}
+pub fn install_milmmt(dir: &Path, mut progress: impl FnMut(u64) -> Result<()>) -> Result<()> {
+    fs::create_dir_all(dir)?;
+    MILMMT.download(dir, MILMMT_URL, false, |n| progress(n * 100 / MILMMT.size))
 }

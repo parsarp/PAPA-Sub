@@ -1,4 +1,10 @@
-PAPA-Sub 0.1.0 | third-party software
+PAPA-Sub 0.2.0 | third-party software
+
+Optional MiLMMT-46-4B-v1.0 by Xiaomi Inc. (Gemma terms)
+https://huggingface.co/xiaomi-research/MiLMMT-46-4B-v1.0
+Q6_K quantization by mradermacher
+https://huggingface.co/mradermacher/MiLMMT-46-4B-v1.0-GGUF/tree/3d05b58ace3d89a89af0574cdc49c84567f33969
+llama.cpp 68ce80193ffd7c679953756ccc2c1d6486b7ad9d (see runtime/llama-LICENSE.txt)
 
 TinyASR by Dmytro Karaush and Telegram. Apache License 2.0.
 https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84

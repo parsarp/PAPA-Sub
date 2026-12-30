@@ -9,3 +9,5 @@ releases/
 .env*
 *.sqlite*
 papa-models/
+/evaluation/
+src-tauri/runtime/

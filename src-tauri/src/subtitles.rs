@@ -13,7 +13,7 @@ fn ms(s: f32) -> u64 {
     (s * 1000.).round() as u64
 }
 
-fn wrap(text: &str, width: usize) -> Option<String> {
+pub(crate) fn wrap(text: &str, width: usize) -> Option<String> {
     let n = text.chars().count();
     if n <= width || !text.contains(' ') {
         return Some(text.into());

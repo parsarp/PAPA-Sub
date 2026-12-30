@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.22)
+project(papa_milmmt LANGUAGES C CXX)
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF)
+set(GGML_NATIVE OFF CACHE BOOL "")
+set(GGML_OPENMP OFF CACHE BOOL "")
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "")
+FetchContent_Declare(llama_cpp
+  URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/68ce80193ffd7c679953756ccc2c1d6486b7ad9d
+  URL_HASH SHA256=da97bbb04be99cdafbaa3c3c416385edbcedf233c349bdeb4c9596aff9279c83)
+FetchContent_MakeAvailable(llama_cpp)
+add_executable(papa-milmmt main.cpp)
+target_compile_features(papa-milmmt PRIVATE cxx_std_17)
+target_link_libraries(papa-milmmt PRIVATE llama)
+if(GGML_CUDA)
+  target_compile_definitions(papa-milmmt PRIVATE PAPA_CUDA)
+  set_target_properties(papa-milmmt PROPERTIES OUTPUT_NAME "papa-milmmt-cuda"
+    BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
+endif()
+set_target_properties(papa-milmmt PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_SOURCE_DIR}/../runtime>")
+configure_file("${llama_cpp_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/llama-LICENSE.txt" COPYONLY)

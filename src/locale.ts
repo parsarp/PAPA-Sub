@@ -1,4 +1,24 @@
 const persian = {
+  Auto: "خودکار",
+  "Could not detect MiLMMT hardware": "تشخیص پردازندهٔ ترجمه ممکن نشد.",
+  "MiLMMT processor": "پردازندهٔ ترجمهٔ MiLMMT",
+  "CUDA unavailable": "CUDA در دسترس نیست",
+  "CUDA is unavailable. Select CPU to continue.":
+    "CUDA در دسترس نیست. برای ادامه یکی از حالت‌های CPU را انتخاب کنید.",
+  "Generate Persian subtitles": "تولید زیرنویس فارسی",
+  "Translate SRT": "ترجمهٔ SRT",
+  "Videos and subtitles": "ویدیو و زیرنویس",
+  Translating: "در حال ترجمه",
+  "Download the translation model first": "ابتدا مدل ترجمه را دانلود کنید.",
+  "Select an English SRT": "فایل SRT انگلیسی انتخاب کنید.",
+  "Invalid English SRT": "فایل SRT انگلیسی معتبر نیست.",
+  "Invalid existing Persian SRT": "فایل زیرنویس فارسی موجود معتبر نیست.",
+  "Experimental · Download once (2.97 GiB)":
+    "آزمایشی · دانلود یک‌باره (۲٫۹۷ گیبی‌بایت)",
+  "Experimental · Saves a separate .fa.srt file":
+    "آزمایشی · ذخیره در فایل جداگانه با پسوند ‎.fa.srt",
+  English: "انگلیسی",
+  Persian: "فارسی",
   Queue: "صف",
   History: "تاریخچه",
   Settings: "تنظیمات",

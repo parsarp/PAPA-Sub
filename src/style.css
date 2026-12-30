@@ -440,3 +440,51 @@ pre {
     display: none;
   }
 }
+.translation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.overlay section.parallel {
+  width: min(1060px, 94vw);
+}
+.comparisons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 65vh;
+  overflow: auto;
+  column-gap: 20px;
+}
+.comparisons b {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 8px 0;
+}
+.pair {
+  display: contents;
+}
+.pair pre {
+  border-top: 1px solid var(--rule);
+  margin: 0;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.pair pre[dir="rtl"] {
+  font:
+    15px/1.8 Tahoma,
+    sans-serif;
+}
+.translation {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.translation select {
+  color: inherit;
+  font: inherit;
+  background: white;
+  padding: 8px 12px;
+  border: 1px solid #cfd9df;
+  border-radius: 8px;
+}

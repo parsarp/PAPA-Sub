@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PAPA-Sub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.parsa.papasub",
   "build": {
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run runtime && npm run build",
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "npm run dev"
+    "beforeDevCommand": "npm run runtime && npm run dev"
   },
   "app": {
     "windows": [
@@ -33,15 +33,16 @@
       "icons/icon.ico"
     ],
     "category": "Video",
-    "shortDescription": "Create English subtitles locally",
+    "shortDescription": "Create English and Persian subtitles locally",
     "linux": {
       "deb": {
         "depends": ["ffmpeg", "xdg-utils"]
       }
     },
     "resources": {
-      "NOTICES.txt": "NOTICES.txt"
+      "NOTICES.txt": "NOTICES.txt",
+      "runtime/*": "runtime/"
     },
-    "longDescription": "Generate English subtitles with offline TinyASR speech recognition."
+    "longDescription": "Generate English subtitles with TinyASR and translate English subtitles into Persian offline with MiLMMT."
   }
 }

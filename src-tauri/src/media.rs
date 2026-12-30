@@ -210,7 +210,7 @@ fn embed(src: &Path, srt: &Path, mut check: impl FnMut() -> Result<()>) -> Resul
     Ok(())
 }
 
-fn export(cues: &[Cue], dest: &Path, ext: &str) -> Result<()> {
+pub(crate) fn export(cues: &[Cue], dest: &Path, ext: &str) -> Result<()> {
     let mut temp = tempfile::NamedTempFile::new_in(dest.parent().unwrap())?;
     temp.write_all(subtitles::render(cues, ext).as_bytes())?;
     temp.persist_noclobber(dest)?;
@@ -238,16 +238,27 @@ pub fn process(
         export(&cues, &srt, "srt")?;
         cues
     };
+    extras(src, &srt, &cues, existing, settings, tick)
+}
+
+pub(crate) fn extras(
+    src: &Path,
+    srt: &Path,
+    cues: &[Cue],
+    existing: bool,
+    settings: &Settings,
+    mut tick: impl FnMut(f64) -> Result<()>,
+) -> Result<bool> {
     let mut skipped = existing;
     for (enabled, ext) in [(settings.vtt, "vtt"), (settings.txt, "txt")] {
         let dest = src.with_extension(ext);
         if enabled && !dest.try_exists()? {
-            export(&cues, &dest, ext)?;
+            export(cues, &dest, ext)?;
             skipped = false
         }
     }
     if settings.embed {
-        embed(src, &srt, || tick(0.99))?;
+        embed(src, srt, || tick(0.99))?;
         skipped = false
     }
     Ok(skipped)
@@ -256,6 +267,14 @@ pub fn process(
 pub fn scan(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     let mut files = vec![];
     for path in paths {
+        if crate::translation::is_srt(&path) && path.is_file() {
+            ensure!(
+                !path.to_string_lossy().to_lowercase().ends_with(".fa.srt"),
+                "Select an English SRT"
+            );
+            files.push(dunce::canonicalize(path)?);
+            continue;
+        }
         for item in walkdir::WalkDir::new(path).sort_by_file_name() {
             let item = item?;
             if !item.file_type().is_file() {
