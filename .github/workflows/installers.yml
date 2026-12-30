@@ -30,12 +30,12 @@ jobs:
         with:
           cuda: '12.8.1'
           method: network
-          sub-packages: ${{ runner.os == 'Windows' && '["nvcc","cudart","cublas","cublas_dev","visual_studio_integration"]' || '["nvcc","cudart-dev","driver-dev"]' }}
+          sub-packages: ${{ runner.os == 'Windows' && '["nvcc","cudart","cublas","cublas_dev","nvml_dev","visual_studio_integration"]' || '["nvcc","cudart-dev","driver-dev","nvml-dev"]' }}
           non-cuda-sub-packages: '["libcublas-dev"]'
           use-github-cache: 'false'
       - name: Build optional CUDA worker
         run: |
-          cmake -S src-tauri/milmmt -B src-tauri/target/cuda -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON "-DCMAKE_CUDA_ARCHITECTURES=75;86;89"
+          cmake -S src-tauri/milmmt -B src-tauri/target/cuda -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_CUDA_NO_VMM=ON "-DCMAKE_CUDA_ARCHITECTURES=75-virtual;86-real"
           cmake --build src-tauri/target/cuda --config Release --target papa-milmmt --parallel 3
       - run: npm run build
       - working-directory: src-tauri
