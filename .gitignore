@@ -1,0 +1,11 @@
+.tools/
+node_modules/
+dist/
+target/
+src-tauri/gen/
+src-tauri/windows-media/
+releases/
+
+.env*
+*.sqlite*
+papa-models/

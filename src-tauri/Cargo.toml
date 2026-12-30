@@ -1,0 +1,37 @@
+[package]
+name = "papa-sub"
+version = "0.1.0"
+edition = "2024"
+default-run = "papa-sub"
+
+[[bin]]
+name = "papa-sub"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+default = ["desktop"]
+desktop = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-build", "dep:tauri-plugin-single-instance"]
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true , features = [] }
+
+[dependencies]
+tinyasr = { path="../vendor/tinyasr" }
+tauri = { version = "2", optional = true , features = [] }
+tauri-plugin-dialog = { version = "2", optional = true }
+tauri-plugin-single-instance = { version = "2", optional = true }
+dunce = "1"
+anyhow = "1"
+serde = {version="1",features= ["derive"] }
+serde_json = "1"
+rusqlite = {version="0.37", features= ["bundled"] }
+sha2 = "0.10"
+flate2 = "1"
+ureq = "3"
+tempfile = "3"
+walkdir = "2"
+
+[profile.release]
+strip=true
